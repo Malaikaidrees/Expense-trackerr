@@ -1,6 +1,7 @@
 package com.student.expensetracker.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +13,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -54,18 +58,39 @@ fun HomeScreen(
     vm: ExpenseViewModel,
     onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
-    onSummary: () -> Unit
+    onSummary: () -> Unit,
+    darkMode: Boolean,
+    onToggleDark: () -> Unit
 ) {
     val items by vm.filteredExpenses.collectAsState()
     val query by vm.query.collectAsState()
     val selected by vm.categoryFilter.collectAsState()
     var pendingDelete by remember { mutableStateOf<Expense?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("My Expenses") },
-                actions = { TextButton(onClick = onSummary) { Text("Summary") } }
+                actions = {
+                    TextButton(onClick = onSummary) { Text("Summary") }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (darkMode) "Switch to light mode" else "Switch to dark mode") },
+                                onClick = { menuOpen = false; onToggleDark() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete all expenses") },
+                                onClick = { menuOpen = false; confirmClear = true }
+                            )
+                        }
+                    }
+                }
             )
         },
         floatingActionButton = {
@@ -136,6 +161,21 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    // Confirmation dialog before deleting everything
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Delete all expenses?") },
+            text = { Text("All saved expenses will be removed permanently.") },
+            confirmButton = {
+                TextButton(onClick = { vm.deleteAll(); confirmClear = false }) { Text("Delete all") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+            }
+        )
     }
 
     // Confirmation dialog before deleting

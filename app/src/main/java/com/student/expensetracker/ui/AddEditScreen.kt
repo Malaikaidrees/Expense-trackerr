@@ -46,6 +46,7 @@ fun AddEditScreen(vm: ExpenseViewModel, expenseId: Long, onDone: () -> Unit) {
     var date by remember { mutableStateOf(System.currentTimeMillis()) }
     var note by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     // Validation error messages (null = no error)
     var titleError by remember { mutableStateOf<String?>(null) }
@@ -65,21 +66,17 @@ fun AddEditScreen(vm: ExpenseViewModel, expenseId: Long, onDone: () -> Unit) {
     }
 
     fun validateAndSave() {
-        val amount = amountText.trim().toDoubleOrNull()
-        titleError = if (title.isBlank()) "Title cannot be empty" else null
-        amountError = when {
-            amountText.isBlank() -> "Amount cannot be empty"
-            amount == null -> "Enter a valid number"
-            amount <= 0 -> "Amount must be greater than 0"
-            amount > 100_000_000 -> "Amount is too large"
-            else -> null
-        }
-        if (titleError == null && amountError == null && amount != null) {
+        if (saving) return  // ignore a second tap while saving
+        val result = Validator.validate(title, amountText)
+        titleError = result.titleError
+        amountError = result.amountError
+        if (result.isValid) {
+            saving = true
             vm.save(
                 Expense(
                     id = expenseId,
                     title = title.trim(),
-                    amount = amount,
+                    amount = result.amount!!,
                     category = category,
                     date = date,
                     note = note.trim()
@@ -163,7 +160,7 @@ fun AddEditScreen(vm: ExpenseViewModel, expenseId: Long, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Button(onClick = { validateAndSave() }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { validateAndSave() }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
                 Text(if (expenseId == 0L) "Save Expense" else "Update Expense")
             }
         }
